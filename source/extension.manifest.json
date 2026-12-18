@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0",
+  "key": "titan-locker",
+  "name": "Titan Locker",
+  "version": "1.1.0-alpha.7",
+  "folder": "TitanLocker",
+  "namespace": "App\\Extensions\\TitanLocker",
+  "provider": "App\\Extensions\\TitanLocker\\System\\TitanLockerServiceProvider",
+  "compatibility": {
+    "magicai": ">=10.91",
+    "php": ">=8.2",
+    "laravel": "^10.0",
+    "titan_platform": ">=1.0",
+    "crm": ">=1.3.0-alpha.17",
+    "titan-assets": ">=0.2.0-alpha.2"
+  },
+  "capabilities": [
+    "crm.locker",
+    "crm.locker.inventory",
+    "crm.locker.consumables",
+    "crm.locker.stock_locations",
+    "crm.locker.stock_movements",
+    "crm.locker.job_consumption",
+    "crm.locker.stock_policy",
+    "crm.locker.suppliers",
+    "crm.locker.supplier_ratings",
+    "crm.locker.purchasing",
+    "crm.locker.purchase_orders",
+    "crm.locker.goods_receipts",
+    "crm.locker.stock_counts",
+    "crm.locker.stock_transfers",
+    "crm.locker.reorder_purchasing",
+    "crm.locker.asset_route_compatibility"
+  ],
+  "data": {
+    "tenant_key": "company_id",
+    "default_uninstall_policy": "retain",
+    "historical_table_prefix": "crm_"
+  },
+  "lifecycle": {
+    "register_key": "titan-locker",
+    "uninstall": "retain",
+    "supports_disable": true
+  },
+  "titan_architecture": {
+    "role": "authoritative_domain_extension",
+    "domain": "titan-locker-inventory-supplies",
+    "command_execution": "crm_compatibility_gateway_then_domain_port",
+    "signal": "crm_transactional_outbox_compatibility",
+    "single_writer": true,
+    "asset_authority": "titan-assets"
+  },
+  "dependencies": [
+    {
+      "slug": "crm",
+      "version": ">=1.3.0-alpha.17"
+    },
+    {
+      "slug": "titan-assets",
+      "version": ">=0.2.0-alpha.2"
+    }
+  ],
+  "cost_sovereignty": {
+    "schema_version": "1.0",
+    "enforced_by": "titan.workforce.cost-sovereignty",
+    "resource_types": [
+      "storage",
+      "media"
+    ],
+    "execution_priority": [
+      "device",
+      "customer_service",
+      "byo_api",
+      "titan_entitled",
+      "titan_metered"
+    ],
+    "supports_device": true,
+    "supports_byo": true,
+    "supports_titan_managed": true,
+    "managed_entitlement": "titan.storage.cloud",
+    "billing_units": [
+      "GB",
+      "GB-month"
+    ],
+    "no_hidden_titan_fallback": true,
+    "company_boundary": "company_id",
+    "credential_policy": "secret_reference_or_encrypted_provider_connection",
+    "cost_receipt_required_for_titan_managed": true
+  },
+  "interface_contribution": {
+    "enabled": true,
+    "mode": "declarative",
+    "public_boundary": true,
+    "manifest": "resources/interface/interface-manifest.json",
+    "canonical_surfaces": [
+      "zero",
+      "go",
+      "hub"
+    ]
+  }
+}

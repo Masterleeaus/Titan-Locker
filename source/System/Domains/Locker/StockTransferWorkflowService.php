@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Extensions\TitanLocker\System\Domains\Locker;
+
+use App\Extensions\Crm\System\Tenancy\CrmCompanyScope;
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+
+final class StockTransferWorkflowService
+{
+    public function __construct(private ConnectionInterface $db,private StockMovementService $stock,private SupplyStatePolicy $state) {}
+
+    public function transfers(int $userId,array $filters=[]):array
+    { $tenant=CrmCompanyScope::companyId($userId);$q=$this->db->table('crm_locker_stock_transfers')->where('company_id',$tenant);foreach(['status','from_location_public_id','to_location_public_id']as$f)if(isset($filters[$f])&&$filters[$f]!=='')$q->where($f,$filters[$f]);return$q->orderByDesc('id')->limit(max(1,min((int)($filters['limit']??100),250)))->get()->map(fn($r)=>(array)$r)->all(); }
+
+    public function create(int $userId,array $data):array
+    {
+        $tenant=CrmCompanyScope::companyId($userId);$from=trim((string)($data['from_location_public_id']??''));$to=trim((string)($data['to_location_public_id']??''));if($from===''||$to==='')throw new InvalidArgumentException('Source and destination locations are required.');if($from===$to)throw new InvalidArgumentException('Source and destination locations must differ.');$this->location($tenant,$from);$this->location($tenant,$to);$items=(array)($data['items']??[]);if($items===[])throw new InvalidArgumentException('Stock transfer requires at least one item.');$seen=[];foreach($items as$line){$k=trim((string)($line['inventory_item_public_id']??''));if($k!==''&&isset($seen[$k]))throw new InvalidArgumentException('Duplicate inventory item in stock transfer.');if($k!=='')$seen[$k]=true;}$idk=trim((string)($data['idempotency_key']??''));if($idk!==''&&($e=$this->db->table('crm_locker_stock_transfers')->where('company_id',$tenant)->where('idempotency_key',$idk)->first()))return$this->detail($tenant,(string)$e->public_id);
+        return$this->db->transaction(function()use($userId,$tenant,$from,$to,$items,$data,$idk):array{$publicId=(string)Str::ulid();$number=trim((string)($data['transfer_number']??''));if($number==='')$number='ST-'.now()->format('ymd').'-'.substr($publicId,-6);$this->db->table('crm_locker_stock_transfers')->insert(['public_id'=>$publicId,'company_id'=>$tenant,'transfer_number'=>$number,'from_location_public_id'=>$from,'to_location_public_id'=>$to,'status'=>'requested','requested_at'=>now(),'requested_by_user_id'=>CrmCompanyScope::actorUserId($userId),'idempotency_key'=>$idk!==''?$idk:null,'notes'=>$data['notes']??null,'metadata'=>isset($data['metadata'])?json_encode($data['metadata']):null,'created_at'=>now(),'updated_at'=>now()]);foreach($items as$line){$item=trim((string)($line['inventory_item_public_id']??''));$qty=round((float)($line['quantity']??0),3);if($item===''||$qty<=0)throw new InvalidArgumentException('Transfer item and positive quantity are required.');$this->item($tenant,$item);$this->db->table('crm_locker_stock_transfer_items')->insert(['public_id'=>(string)Str::ulid(),'company_id'=>$tenant,'stock_transfer_public_id'=>$publicId,'inventory_item_public_id'=>$item,'requested_quantity'=>$qty,'dispatched_quantity'=>0,'received_quantity'=>0,'metadata'=>isset($line['metadata'])?json_encode($line['metadata']):null,'created_at'=>now(),'updated_at'=>now()]);}return$this->detail($tenant,$publicId);},3);
+    }
+
+    public function dispatch(int $userId,string $publicId):array
+    {
+        $tenant=CrmCompanyScope::companyId($userId);return$this->db->transaction(function()use($userId,$tenant,$publicId):array{$t=$this->db->table('crm_locker_stock_transfers')->where('company_id',$tenant)->where('public_id',$publicId)->lockForUpdate()->first();if(!$t)throw new InvalidArgumentException('Stock transfer not found.');$this->state->assertTransferStatus((string)$t->status,'in_transit');$lines=$this->db->table('crm_locker_stock_transfer_items')->where('company_id',$tenant)->where('stock_transfer_public_id',$publicId)->lockForUpdate()->get();foreach($lines as$l){$qty=(float)$l->requested_quantity;$m=$this->stock->transferDispatch($userId,(string)$l->inventory_item_public_id,(string)$t->from_location_public_id,(string)$t->to_location_public_id,$qty,['source_type'=>'stock_transfer','source_public_id'=>$publicId,'reference'=>$t->transfer_number,'idempotency_key'=>'st:'.$publicId.':'.$l->public_id.':out']);$this->db->table('crm_locker_stock_transfer_items')->where('id',$l->id)->update(['dispatched_quantity'=>$qty,'dispatch_movement_public_id'=>$m['public_id']??null,'updated_at'=>now()]);}$this->db->table('crm_locker_stock_transfers')->where('id',$t->id)->update(['status'=>'in_transit','dispatched_at'=>now(),'dispatched_by_user_id'=>CrmCompanyScope::actorUserId($userId),'updated_at'=>now()]);return$this->detail($tenant,$publicId);},3);
+    }
+
+    public function receive(int $userId,string $publicId):array
+    {
+        $tenant=CrmCompanyScope::companyId($userId);return$this->db->transaction(function()use($userId,$tenant,$publicId):array{$t=$this->db->table('crm_locker_stock_transfers')->where('company_id',$tenant)->where('public_id',$publicId)->lockForUpdate()->first();if(!$t)throw new InvalidArgumentException('Stock transfer not found.');$this->state->assertTransferStatus((string)$t->status,'received');$lines=$this->db->table('crm_locker_stock_transfer_items')->where('company_id',$tenant)->where('stock_transfer_public_id',$publicId)->lockForUpdate()->get();foreach($lines as$l){$qty=(float)$l->dispatched_quantity;if($qty<=0)throw new InvalidArgumentException('Transfer line was not dispatched.');$m=$this->stock->transferReceive($userId,(string)$l->inventory_item_public_id,(string)$t->from_location_public_id,(string)$t->to_location_public_id,$qty,['source_type'=>'stock_transfer','source_public_id'=>$publicId,'reference'=>$t->transfer_number,'idempotency_key'=>'st:'.$publicId.':'.$l->public_id.':in']);$this->db->table('crm_locker_stock_transfer_items')->where('id',$l->id)->update(['received_quantity'=>$qty,'receive_movement_public_id'=>$m['public_id']??null,'updated_at'=>now()]);}$this->db->table('crm_locker_stock_transfers')->where('id',$t->id)->update(['status'=>'received','received_at'=>now(),'received_by_user_id'=>CrmCompanyScope::actorUserId($userId),'updated_at'=>now()]);return$this->detail($tenant,$publicId);},3);
+    }
+
+    public function cancel(int $userId,string $publicId):array
+    { $tenant=CrmCompanyScope::companyId($userId);return$this->db->transaction(function()use($userId,$tenant,$publicId){$t=$this->db->table('crm_locker_stock_transfers')->where('company_id',$tenant)->where('public_id',$publicId)->lockForUpdate()->first();if(!$t)throw new InvalidArgumentException('Stock transfer not found.');$this->state->assertTransferStatus((string)$t->status,'cancelled');$this->db->table('crm_locker_stock_transfers')->where('id',$t->id)->update(['status'=>'cancelled','cancelled_at'=>now(),'cancelled_by_user_id'=>CrmCompanyScope::actorUserId($userId),'updated_at'=>now()]);return$this->detail($tenant,$publicId);},3); }
+    private function detail(int $tenant,string $publicId):array{$t=$this->db->table('crm_locker_stock_transfers')->where('company_id',$tenant)->where('public_id',$publicId)->first();if(!$t)throw new InvalidArgumentException('Stock transfer not found.');$i=$this->db->table('crm_locker_stock_transfer_items')->where('company_id',$tenant)->where('stock_transfer_public_id',$publicId)->orderBy('id')->get()->map(fn($r)=>(array)$r)->all();return['transfer'=>(array)$t,'items'=>$i];}
+    private function location(int $tenant,string $publicId):void{if(!$this->db->table('crm_locker_stock_locations')->where('company_id',$tenant)->where('public_id',$publicId)->where('active',true)->exists())throw new InvalidArgumentException('Stock location not found.');}
+    private function item(int $tenant,string $publicId):void{if(!$this->db->table('crm_locker_inventory_items')->where('company_id',$tenant)->where('public_id',$publicId)->whereNull('deleted_at')->exists())throw new InvalidArgumentException('Inventory item not found.');}
+}

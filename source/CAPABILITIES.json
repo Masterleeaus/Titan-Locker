@@ -1,0 +1,19 @@
+{
+  "schema": "titan-capabilities-v1",
+  "extension": "titan-locker",
+  "capabilities": [
+    "inventory.items",
+    "inventory.locations",
+    "inventory.stock_movements",
+    "inventory.reservations",
+    "inventory.reorder",
+    "inventory.suppliers",
+    "inventory.purchase_orders",
+    "inventory.goods_receipts",
+    "inventory.stock_counts",
+    "inventory.stock_transfers",
+    "inventory.job_consumption",
+    "assets.legacy_route_compatibility"
+  ],
+  "version": "1.1.0-alpha.6"
+}

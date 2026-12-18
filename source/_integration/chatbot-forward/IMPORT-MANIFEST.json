@@ -1,0 +1,24 @@
+{
+  "source": "Titan-Zero-Chatbot-RUNTIME-WIRING-REPAIR-PASS11-FULL.zip",
+  "target": "Titan-Locker",
+  "base_nested_zip": "Titan-Locker-v1.1.0-alpha.7.zip",
+  "mode": "forward-integration staged source",
+  "activation": "No existing extension manifest/service provider was modified. Source is merged at its intended root for follow-up namespace/wiring adaptation. Existing source was not overwritten.",
+  "added_count": 3,
+  "collision_count": 0,
+  "added": [
+    {
+      "path": "resources/pwa/chatbot-pwa/crypto-vault.js",
+      "sha256": "06635970f89d8823a18764ace1d151283cee5d0b75a3f07ae6b7654fdfaa38ad"
+    },
+    {
+      "path": "resources/pwa/chatbot-pwa/workcore/attachments.js",
+      "sha256": "1f50dcd0ad42adcd8637b7604ef464fe616d8999ad2b7fdf9b3c6c615b049ad5"
+    },
+    {
+      "path": "resources/pwa/chatbot-pwa/workcore/vault.js",
+      "sha256": "710f63f20e2ca5c6cfbab2e9399e1763329092c20a1c822fef75e1e79d18ec77"
+    }
+  ],
+  "collisions": []
+}

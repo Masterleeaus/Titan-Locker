@@ -1,0 +1,14 @@
+CODEE_ARTIFACT
+PROTOCOL_VERSION: 2
+
+PLAN_ID: titan-assets-option-a-convergence-v1
+STEP_ID: titan-locker-assets-convergence
+STATUS: completed
+TYPE: full_extension_upgrade
+VERSION: 1.1.0-alpha.6
+ZIP: TitanLocker-v1.1.0-alpha.6-Self-Healing-Menu-Theme-Cards-Installer-1.7.8.zip
+PARENT: Titan-Locker-v1.0.0-alpha.1-Extracted-Installer-Ready.zip
+TESTS: tests/standalone/verify_locker_assets_convergence.py plus external live-DB compatibility certification
+NEXT_ACTION: install Titan Assets first, then this Titan Locker convergence package
+
+CODEE_ARTIFACT_READY

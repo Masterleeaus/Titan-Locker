@@ -1,0 +1,68 @@
+{
+  "schema_version": "titan-apps-provider-contributions-v1",
+  "owner_extension": "titan-locker",
+  "ownership_boundary": "provider owns domain semantics; Titan Apps owns composition and rendering",
+  "canonical_surfaces": [
+    "zero",
+    "go",
+    "hub"
+  ],
+  "contributions": [
+    {
+      "contribution_id": "titan-locker.vault-summary",
+      "semantic_type": "VaultSummary",
+      "owner_extension": "titan-locker",
+      "supported_surfaces": [
+        "zero"
+      ],
+      "journey": null,
+      "variants": [
+        "summary",
+        "detail"
+      ],
+      "capability_ids": [],
+      "projection_ids": [
+        "locker.read"
+      ],
+      "action_ids": [],
+      "permissions": [
+        "company-scoped"
+      ],
+      "sensitivity": "internal",
+      "risk_classification": "read_only",
+      "offline_availability": "cached_projection_only",
+      "data_freshness": "provider_defined",
+      "fallback_behavior": "semantic_text_summary",
+      "authority_neutral": true,
+      "executable_ui": false
+    },
+    {
+      "contribution_id": "titan-locker.attachment-security-state",
+      "semantic_type": "AttachmentSecurityState",
+      "owner_extension": "titan-locker",
+      "supported_surfaces": [
+        "zero"
+      ],
+      "journey": null,
+      "variants": [
+        "summary",
+        "detail"
+      ],
+      "capability_ids": [],
+      "projection_ids": [
+        "locker.attachment.read"
+      ],
+      "action_ids": [],
+      "permissions": [
+        "company-scoped"
+      ],
+      "sensitivity": "internal",
+      "risk_classification": "read_only",
+      "offline_availability": "cached_projection_only",
+      "data_freshness": "provider_defined",
+      "fallback_behavior": "semantic_text_summary",
+      "authority_neutral": true,
+      "executable_ui": false
+    }
+  ]
+}
